@@ -12,8 +12,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { setApplicationToken } from "@/auth/applicationToken";
 import { useNavigate } from 'react-router-dom';
 import QuickSignIn from './QuickSignIn'; // BF_CLIENT_ONE_SIGN_IN_v737
-import { clearToken, getToken, setToken } from '@/auth/token';
-import { signInOnly } from '@/lib/platform'; // BF_CLIENT_IOS_SIGN_IN_ONLY_v1 // BF_CLIENT_SIGNIN_LOOKUP_TOKEN_v742 - getToken
+import { getToken, setToken } from '@/auth/token'; // BF_CLIENT_SIGNIN_LOOKUP_TOKEN_v742 - getToken
 // BF_CLIENT_OTP_ATTRIBUTION_v1
 import { getAttribution } from '@/lib/attribution';
 import { openExternal } from "@/native/openExternal"; // BF_CLIENT_v805_PHONE_FIXES - Terms and Privacy open in the in-app browser
@@ -23,7 +22,7 @@ import { trackUsage } from "@/lib/appUsage"; // BF_CLIENT_v811_APP_USAGE
 const API_BASE =
   ((import.meta as any).env?.VITE_API_URL) || 'https://server.boreal.financial';
 
-type Phase = 'phone' | 'code' | 'submitting' | 'noaccount'; // BF_CLIENT_IOS_SIGN_IN_ONLY_v1
+type Phase = 'phone' | 'code' | 'submitting';
 
 function tenDigits(raw: string): string {
   const d = (raw || '').replace(/\D+/g, '');
@@ -276,32 +275,6 @@ export default function PhoneOTPInline() {
         // eslint-disable-next-line no-console
         console.warn('[otp] by-phone lookup failed; falling through to wizard', e);
       }
-      // BF_CLIENT_IOS_SIGN_IN_ONLY_v1 - the iPhone app opens existing files only. An unfinished file the client already
-      // has (started on the website, made by an advisor, or sent by a broker) still opens; a number with nothing on
-      // file is told to contact their advisor, and no new account or application is made in the app.
-      if (signInOnly()) {
-        let hasFile = false;
-        try {
-          const any = await fetchWithTimeout(
-            (import.meta.env.VITE_API_BASE_URL || '') + '/api/client/applications/by-phone?includeDrafts=true',
-            { method: 'GET', headers: { Authorization: 'Bearer ' + (getToken() ?? '') } },
-            5000,
-            'by-phone-drafts',
-          );
-          if (any.ok) {
-            const ab = await any.json().catch(() => ({} as any));
-            hasFile = Boolean(ab?.found || (Array.isArray(ab?.applications) && ab.applications.length > 0));
-          }
-        } catch (e) {
-          // eslint-disable-next-line no-console
-          console.warn('[otp] draft lookup failed (iOS sign-in only)', e);
-        }
-        if (!hasFile) {
-          try { clearToken(); } catch { /* nothing to clear */ }
-          setPhase('noaccount');
-          return;
-        }
-      }
       // 2. Mint the application row. PUBLIC endpoint — DO NOT send
       // Authorization or credentials. Doing so triggers a CORS preflight
       // that the public endpoint isn't configured to satisfy, and the call
@@ -469,19 +442,6 @@ export default function PhoneOTPInline() {
         boxShadow: '0 4px 12px rgba(15,23,42,0.06)',
       }}
     >
-      {phase === 'noaccount' && (
-        <div data-testid="otp-no-account" style={{ color: '#0f172a' }}>
-          <p style={{ fontSize: 18, fontWeight: 700, margin: '0 0 8px' }}>We couldn&apos;t find a Boreal Financial file for this number.</p>
-          <p style={{ fontSize: "var(--bf-text-body-sm)", color: '#334155', margin: '0 0 16px', lineHeight: 1.5 }}>
-            This app is for clients who already work with a Boreal Financial advisor. If you do, sign in with the mobile number
-            your advisor has on file, or call us at (866) 631-8939.
-          </p>
-          <button type="button" onClick={() => { setError(null); setCode(''); setPhase('phone'); }}
-            style={{ width: '100%', padding: '14px 20px', fontSize: 17, fontWeight: 700, background: '#1E3A8A', color: '#fff', border: 0, borderRadius: 8, cursor: 'pointer' }}>
-            Try another number
-          </button>
-        </div>
-      )}
       {phase === 'phone' && (
         <>
           <QuickSignIn />
@@ -518,7 +478,7 @@ export default function PhoneOTPInline() {
               cursor: busy ? 'wait' : 'pointer',
             }}
           >
-            {busy ? 'Sending…' : (signInOnly() ? 'Send my sign-in code →' : 'Start Your Application →')}
+            {busy ? 'Sending…' : 'Start Your Application →'}
           </button>
           {signInCodeNote}
         </>
