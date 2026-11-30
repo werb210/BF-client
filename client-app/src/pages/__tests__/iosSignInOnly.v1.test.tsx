@@ -16,7 +16,7 @@ describe("iOS app: sign-in only", () => {
   });
   it("a number with no file is not given a new application in the iOS app", () => {
     const src = readFileSync("src/components/PhoneOTPInline.tsx", "utf8");
-    const i = src.indexOf("if (signInOnly()) {"), j = src.indexOf("/api/public/application/start");
+    const i = src.indexOf("if (signInOnly()) {"), j = src.indexOf("API_BASE + '/api/public/application/start'");
     expect(i).toBeGreaterThan(0);
     expect(i).toBeLessThan(j);
     expect(src).toContain("setPhase('noaccount')");
